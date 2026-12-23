@@ -1,13 +1,14 @@
 # Serveras Balance Tracker for SillyTavern & TauriTavern
 
-A SillyTavern and TauriTavern extension to track, monitor, and calculate available balance, generation costs, prepaid packs, and real-time model pricing from [serveras.click](https://serveras.click) and [serverasai.com](https://serverasai.com).
+A SillyTavern and TauriTavern extension to track available credits from [Serveras](https://serveras.click) or [MyTech API](https://mytechapi.my), plus Serveras generation costs, prepaid packs, and real-time model pricing.
 
 ---
 
 ## Key Features
 
 ### 1. Real-Time Balance & Cost Tracking
-- **Live Endpoint Monitoring**: Queries `https://serveras.click/v1/balance` using your Serveras asAi API key (`Authorization: Bearer asai_sk_...`).
+- **Provider Switch**: Choose Serveras asAi or MyTech API in Configuration. The extension keeps separate saved keys and sends only the active provider's key to its endpoint.
+- **Live Endpoint Monitoring**: Serveras uses `https://serveras.click/v1/balance`; MyTech uses `https://mytechapi.my/v1/credits` with `Authorization: Bearer ...`.
 - **Post-Generation Cost Calculation**: Measures the exact credit deduction after each message turn and displays the turn cost in red/green pills.
 - **Session Spent Counter**: Aggregates all credit deductions across the current chat session.
 - **Low Balance Notification**: Proactively notifies you via toast alerts when available balance falls below your chosen threshold.
@@ -61,12 +62,12 @@ Type `/balance` or `/serveras` in chat to interact with the extension:
 | Command | Description |
 | :--- | :--- |
 | `/balance` | Displays current balance, active model, multipliers, and remaining replies estimate. |
-| `/balance refresh` | Forces an immediate balance sync from `serveras.click`. |
+| `/balance refresh` | Forces an immediate balance sync from the selected provider. |
 | `/balance models [query]` | Searches the 54-model catalog with rates, context windows, and estimated turn costs. |
 | `/balance model <name>` | Displays a full pricing and specification card for a specific model (e.g. `/balance model sonnet-4.6`). |
 | `/balance cost <in> <out> [model]` | Calculates exact request credits using the official formula (e.g. `/balance cost 3000 600 claude-sonnet-4.6`). |
 | `/balance pack <rm5\|rm8\|rm10\|rm50\|rm100>` | Switches active prepaid pack tier for currency calculations. |
-| `/balance key <api_key>` | Updates and saves the Serveras asAi API key. |
+| `/balance key <api_key>` | Updates the API key for the selected provider. |
 | `/balance proxy <proxy_url>` | Updates the custom CORS proxy URL. |
 
 ---

@@ -1167,6 +1167,8 @@ function isTauriHost() {
 const defaultSettings = {
     enabled: true,
     apiKey: '',
+    provider: 'serveras',
+    mytechApiKey: '',
     apiUrl: DEFAULT_URL,
     modelsUrl: DEFAULT_MODELS_URL,
     useCorsProxy: true,
@@ -1575,10 +1577,12 @@ async function fetchBalance({ silent = false, isPostGen = false } = {}) {
 
     if (!settings.enabled) return null;
 
-    const apiKey = await getEffectiveApiKey();
+    const provider = settings.provider === 'mytech' ? 'mytech' : 'serveras';
+    const apiKey = provider === 'mytech' ? settings.mytechApiKey.trim() : await getEffectiveApiKey();
+    const serviceName = provider === 'mytech' ? 'MyTech' : 'Serveras';
     if (!apiKey) {
         if (!silent) {
-            toastr?.warning?.('Please configure or auto-detect your Serveras API key.', 'Serveras Balance');
+            toastr?.warning?.(`Please configure your ${serviceName} API key.`, `${serviceName} Balance`);
         }
         updateUI();
         return null;
@@ -1588,7 +1592,7 @@ async function fetchBalance({ silent = false, isPostGen = false } = {}) {
     updateSpinners(true);
 
     try {
-        const targetUrl = (settings.apiUrl || DEFAULT_URL).trim();
+        const targetUrl = provider === 'mytech' ? 'https://mytechapi.my/v1/credits' : (settings.apiUrl || DEFAULT_URL).trim();
         const candidates = buildFetchCandidates(targetUrl, settings);
         let lastErrorText = '';
         let successfulResp = null;
@@ -1645,7 +1649,7 @@ async function fetchBalance({ silent = false, isPostGen = false } = {}) {
             const isTauri = isTauriHost();
             let diagnosticMsg = lastErrorText || 'Could not connect to balance endpoint.';
             if (isTauri && (!settings.customProxyUrl || !settings.customProxyUrl.trim())) {
-                diagnosticMsg = 'TauriTavern CORS Restriction: Direct access to serveras.click is blocked by browser CORS policy. Set a Custom Proxy URL (e.g. http://localhost:8008/proxy/) in Serveras Balance settings.';
+                diagnosticMsg = `TauriTavern CORS Restriction: Direct access to ${provider === 'mytech' ? 'mytechapi.my' : 'serveras.click'} is blocked by browser CORS policy. Set a Custom Proxy URL (e.g. http://localhost:8008/proxy/) in ${provider === 'mytech' ? 'MyTech' : 'Serveras'} Balance settings.`;
             }
 
             lastFetchError = diagnosticMsg;
@@ -1657,7 +1661,7 @@ async function fetchBalance({ silent = false, isPostGen = false } = {}) {
 
         lastFetchError = null;
         const data = await successfulResp.json();
-        const availableCredits = data.available_credits ?? data.credits ?? data.balance;
+        const availableCredits = typeof data === 'number' ? data : (typeof data === 'string' ? Number(data) : data?.available_credits ?? data?.credits ?? data?.balance ?? data?.remaining_credits ?? data?.total_credits ?? data?.data?.available_credits ?? data?.data?.credits ?? data?.data?.balance);
 
         if (availableCredits === undefined || availableCredits === null) {
             throw new Error('Response JSON missing available_credits field');
@@ -2193,7 +2197,15 @@ function injectDrawerUI() {
 
                     <!-- Configuration Section -->
                     <div class="serveras-section-title" style="margin-top: 16px;">
-                        <i class="fa-solid fa-sliders"></i> Configuration
+                        <i class="fa-solid fa-sliders"></i> Configuration (<span id="serveras_provider_label">${s.provider === 'mytech' ? 'MyTech API' : 'Serveras asAi'}</span>)
+                    </div>
+
+                    <div class="serveras-field-group">
+                        <label class="serveras-field-label" for="serveras_select_provider">Balance Provider:</label>
+                        <select id="serveras_select_provider" class="text_pole">
+                            <option value="serveras" ${s.provider !== 'mytech' ? 'selected' : ''}>Serveras asAi</option>
+                            <option value="mytech" ${s.provider === 'mytech' ? 'selected' : ''}>MyTech API</option>
+                        </select>
                     </div>
 
                     <!-- API Key -->
@@ -2211,6 +2223,14 @@ function injectDrawerUI() {
                                 <i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Fill
                             </button>
                         </div>
+                    </div>
+
+                    <div class="serveras-field-group">
+                        <label class="serveras-field-label" for="serveras_input_mytech_api_key">
+                            <span>MyTech API Key:</span>
+                            <span class="serveras-subtext">(Stored separately from your Serveras key)</span>
+                        </label>
+                        <input type="password" id="serveras_input_mytech_api_key" class="text_pole" placeholder="%MYTECH_API_KEY% value" autocomplete="off" value="${s.mytechApiKey || ''}" />
                     </div>
 
                     <!-- Active Prepaid Pack -->
@@ -2365,6 +2385,19 @@ function injectDrawerUI() {
 
     // Wire events
     $('#serveras_btn_refresh').on('click', () => fetchBalance({ silent: false }));
+    $('#serveras_select_provider').on('change', function() {
+        s.provider = $(this).val() === 'mytech' ? 'mytech' : 'serveras';
+        $('#serveras_provider_label').text(s.provider === 'mytech' ? 'MyTech API' : 'Serveras asAi');
+        s.lastKnownBalance = null;
+        s.lastCost = null;
+        s.history = [];
+        lastFetchError = null;
+        sessionSpent = 0;
+        saveSettings();
+        updateUI();
+        fetchBalance({ silent: false });
+    });
+
     $('#serveras_btn_sync_catalog').on('click', () => syncLiveModelsCatalog({ silent: false }));
 
     // Catalog search input
@@ -2385,6 +2418,11 @@ function injectDrawerUI() {
         s.apiKey = $(this).val().trim();
         saveSettings();
         updateUI();
+    });
+
+    $('#serveras_input_mytech_api_key').on('input', function() {
+        s.mytechApiKey = $(this).val().trim();
+        saveSettings();
     });
 
     $('#serveras_toggle_key_eye').on('click', function() {
@@ -2806,12 +2844,17 @@ function registerSlashCommands() {
 
             if (sub.startsWith('key ')) {
                 const newKey = raw.slice(4).trim();
-                s.apiKey = newKey;
+                if (s.provider === 'mytech') {
+                    s.mytechApiKey = newKey;
+                    $('#serveras_input_mytech_api_key').val(newKey);
+                } else {
+                    s.apiKey = newKey;
+                    $('#serveras_input_api_key').val(newKey);
+                }
                 saveSettings();
-                $('#serveras_input_api_key').val(newKey);
-                toastr?.success?.('API Key updated.', 'Serveras Balance');
+                toastr?.success?.('API Key updated.', `${s.provider === 'mytech' ? 'MyTech' : 'Serveras'} Balance`);
                 fetchBalance({ silent: false });
-                return 'Serveras API Key updated.';
+                return `${s.provider === 'mytech' ? 'MyTech' : 'Serveras'} API Key updated.`;
             }
 
             if (sub.startsWith('proxy ')) {
