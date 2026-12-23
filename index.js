@@ -1592,7 +1592,7 @@ async function fetchBalance({ silent = false, isPostGen = false } = {}) {
     updateSpinners(true);
 
     try {
-        const targetUrl = provider === 'mytech' ? 'https://mytechapi.my/v1/credits' : (settings.apiUrl || DEFAULT_URL).trim();
+        const targetUrl = provider === 'mytech' ? 'https://mytechapi.my/api/usage/token/' : (settings.apiUrl || DEFAULT_URL).trim();
         const candidates = buildFetchCandidates(targetUrl, settings);
         let lastErrorText = '';
         let successfulResp = null;
@@ -1661,7 +1661,7 @@ async function fetchBalance({ silent = false, isPostGen = false } = {}) {
 
         lastFetchError = null;
         const data = await successfulResp.json();
-        const availableCredits = typeof data === 'number' ? data : (typeof data === 'string' ? Number(data) : data?.available_credits ?? data?.credits ?? data?.balance ?? data?.remaining_credits ?? data?.total_credits ?? data?.data?.available_credits ?? data?.data?.credits ?? data?.data?.balance);
+        const availableCredits = typeof data === 'number' ? data : (typeof data === 'string' ? Number(data) : data?.available_credits ?? data?.credits ?? data?.balance ?? data?.remaining_credits ?? data?.total_credits ?? data?.data?.available_credits ?? data?.data?.credits ?? data?.data?.balance ?? data?.data?.user_quota?.total_available);
 
         if (availableCredits === undefined || availableCredits === null) {
             throw new Error('Response JSON missing available_credits field');

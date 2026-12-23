@@ -8,7 +8,7 @@ A SillyTavern and TauriTavern extension to track available credits from [Servera
 
 ### 1. Real-Time Balance & Cost Tracking
 - **Provider Switch**: Choose Serveras asAi or MyTech API in Configuration. The extension keeps separate saved keys and sends only the active provider's key to its endpoint.
-- **Live Endpoint Monitoring**: Serveras uses `https://serveras.click/v1/balance`; MyTech uses `https://mytechapi.my/v1/credits` with `Authorization: Bearer ...`.
+- **Live Endpoint Monitoring**: Serveras uses `https://serveras.click/v1/balance`; MyTech uses `https://mytechapi.my/api/usage/token/` with `Authorization: Bearer ...`; available credits are read from `data.user_quota.total_available`.
 - **Post-Generation Cost Calculation**: Measures the exact credit deduction after each message turn and displays the turn cost in red/green pills.
 - **Session Spent Counter**: Aggregates all credit deductions across the current chat session.
 - **Low Balance Notification**: Proactively notifies you via toast alerts when available balance falls below your chosen threshold.
